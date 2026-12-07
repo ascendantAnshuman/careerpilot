@@ -1,0 +1,40 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports: ["27018:27017"]
+    volumes: ["mongo_data:/data/db"]
+  chroma:
+    image: chromadb/chroma:1.5.9
+    restart: unless-stopped
+    ports: ["8001:8000"]
+    volumes: ["chroma_data:/chroma/chroma"]
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      JWT_SECRET: ${JWT_SECRET:-development-only-change-me}
+      MONGODB_URL: mongodb://mongo:27017
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-career_copilot}
+      CHROMA_HOST: chroma
+      CHROMA_PORT: 8000
+      FRONTEND_ORIGIN: http://localhost:5174
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+    ports: ["8002:8000"]
+    depends_on: [mongo, chroma]
+    volumes: ["uploads:/app/uploads"]
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://127.0.0.1:8002/api}
+    ports: ["5174:80"]
+    depends_on: [api]
+volumes:
+  mongo_data:
+  chroma_data:
+  uploads:
